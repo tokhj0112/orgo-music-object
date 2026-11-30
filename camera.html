@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="google" content="notranslate">
   <title>ORGO — 손끝 작곡실</title>
-  <link rel="stylesheet" href="camera.css?v=player-camera-154">
+  <link rel="stylesheet" href="camera.css?v=player-controls-183">
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
   <script src="i18n.js?v=remove-language-switch-152" defer></script>
-  <script src="camera.js?v=player-camera-154" defer></script>
+  <script src="camera.js?v=player-controls-183" defer></script>
 </head>
 
 <body>
@@ -168,8 +168,19 @@
             <output id="auto-speed-value" for="auto-speed">1.25×</output>
             <input id="auto-speed" type="range" min="0.75" max="2" step="0.25" value="1.25">
           </label>
-          <button id="auto-player" class="auto-player" type="button" aria-pressed="false" data-i18n="cameraAutoPlay">자동 재생</button>
-          <button id="rewind-player" class="rewind-player" type="button" data-i18n="cameraRewind">처음으로 되감기</button>
+          <button id="auto-player" class="auto-player" type="button" aria-label="자동 재생" aria-pressed="false" title="자동 재생 / 일시정지">
+            <svg class="player-play-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="m9 5 11 7-11 7Z" fill="currentColor" stroke="none"/>
+            </svg>
+            <svg class="player-pause-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M9 6v12m6-12v12" stroke-width="2.6"/>
+            </svg>
+          </button>
+          <button id="rewind-player" class="rewind-player" type="button" aria-label="처음으로 되감기" title="처음으로 되감기">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M4 4v6h6M5.6 15.2a7.5 7.5 0 1 0 .6-7.4L4 10"/>
+            </svg>
+          </button>
         </div>
         <div class="player-camera-card" aria-label="손 인식 카메라 미리보기">
           <div class="player-camera-view">

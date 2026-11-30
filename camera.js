@@ -1096,7 +1096,6 @@
     if (autoPlayerAnimation) cancelAnimationFrame(autoPlayerAnimation);
     autoPlayerAnimation = 0;
     autoPlayerButton.setAttribute("aria-pressed", "false");
-    autoPlayerButton.textContent = t("cameraAutoPlay");
 
     if (statusKey) handCrankStatus.textContent = t(statusKey);
   }
@@ -1162,7 +1161,6 @@
     autoPlaying = true;
     autoPlayerLastFrame = 0;
     autoPlayerButton.setAttribute("aria-pressed", "true");
-    autoPlayerButton.textContent = t("cameraAutoPause");
     handCrankLed.classList.remove("is-on");
     handCrankStatus.textContent = t("cameraAutoPlaying");
     autoPlayerAnimation = requestAnimationFrame(autoPlayerStep);
