@@ -2172,7 +2172,6 @@
     let archivePreviewVoices = [];
     let archivePreviewStage = null;
     let archivePreviewButton = null;
-    let archiveCollisionFrame = 0;
 
     // Keep archive playback in the same music-box family as COMPOSE.
     // Older archive previews used a soft two-oscillator synth, which made a
@@ -2387,134 +2386,6 @@
       }, 1100);
     }
 
-    function showArchiveCollision(stage, first, second, pairIndex) {
-      const stageBox = stage.getBoundingClientRect();
-      const firstBox = first.getBoundingClientRect();
-      const secondBox = second.getBoundingClientRect();
-      const spark = document.createElement("span");
-      spark.className = "archive-collision-spark";
-      spark.style.left = `${((firstBox.left + firstBox.right + secondBox.left + secondBox.right) / 4) - stageBox.left}px`;
-      spark.style.top = `${((firstBox.top + firstBox.bottom + secondBox.top + secondBox.bottom) / 4) - stageBox.top}px`;
-      for (let sparkIndex = 0; sparkIndex < 9; sparkIndex++) {
-        const ray = document.createElement("i");
-        ray.style.setProperty("--spark-angle", `${sparkIndex * 40 + (pairIndex % 3) * 7}deg`);
-        ray.style.setProperty("--spark-distance", `${16 + (sparkIndex % 4) * 7}px`);
-        ray.style.setProperty("--spark-delay", `${(sparkIndex % 3) * 22}ms`);
-        spark.appendChild(ray);
-      }
-      stage.appendChild(spark);
-      window.setTimeout(() => spark.remove(), 760);
-      playArchiveCollisionChime(pairIndex);
-    }
-
-    function startArchivePhysics(stage) {
-      if (archiveCollisionFrame) cancelAnimationFrame(archiveCollisionFrame);
-      archiveCollisionFrame = 0;
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-      const anchors = [...stage.querySelectorAll(".archive-float-anchor")];
-      if (anchors.length < 1) return;
-      const bounds = stage.getBoundingClientRect();
-      const centerX = bounds.width / 2;
-      const centerY = bounds.height / 2;
-      const states = anchors.map((anchor, index) => {
-        const piece = anchor.querySelector(".archive-float-piece");
-        const pieceBox = piece.getBoundingClientRect();
-        const x = (Number.parseFloat(anchor.style.left) / 100) * bounds.width;
-        const y = (Number.parseFloat(anchor.style.top) / 100) * bounds.height;
-        const towardCenter = Math.atan2(centerY - y, centerX - x);
-        const spread = ((index % 3) - 1) * .28;
-        const speed = (28 + (index % 5) * 5.5) * (window.innerWidth <= 650 ? .72 : 1);
-        anchor.classList.add("is-physics");
-        anchor.style.left = "0px";
-        anchor.style.top = "0px";
-        const state = {
-          anchor,
-          piece,
-          x,
-          y,
-          width: pieceBox.width,
-          height: pieceBox.height,
-          vx: Math.cos(towardCenter + spread) * speed,
-          vy: Math.sin(towardCenter + spread) * speed,
-          rotation: (index % 2 ? -1 : 1) * (index % 4),
-          rotationSpeed: (index % 2 ? -1 : 1) * (.55 + (index % 3) * .18),
-          held: false,
-        };
-        piece.addEventListener("pointerenter", () => { state.held = true; });
-        piece.addEventListener("pointerleave", () => { state.held = false; });
-        return state;
-      });
-
-      const activePairs = new Set();
-      let previousTime = performance.now();
-
-      function frame(now) {
-        const delta = Math.min(.032, Math.max(.001, (now - previousTime) / 1000));
-        previousTime = now;
-        const stageWidth = stage.clientWidth;
-        const stageHeight = stage.clientHeight;
-
-        states.forEach((state) => {
-          if (!state.held) {
-            state.x += state.vx * delta;
-            state.y += state.vy * delta;
-            state.rotation += state.rotationSpeed * delta;
-          }
-          const halfWidth = state.width * .45;
-          const halfHeight = state.height * .45;
-          if (state.x < halfWidth) { state.x = halfWidth; state.vx = Math.abs(state.vx); }
-          if (state.x > stageWidth - halfWidth) { state.x = stageWidth - halfWidth; state.vx = -Math.abs(state.vx); }
-          if (state.y < halfHeight) { state.y = halfHeight; state.vy = Math.abs(state.vy); }
-          if (state.y > stageHeight - halfHeight) { state.y = stageHeight - halfHeight; state.vy = -Math.abs(state.vy); }
-        });
-
-        const touchingNow = new Set();
-        for (let firstIndex = 0; firstIndex < states.length; firstIndex++) {
-          for (let secondIndex = firstIndex + 1; secondIndex < states.length; secondIndex++) {
-            const first = states[firstIndex];
-            const second = states[secondIndex];
-            const pairKey = `${firstIndex}:${secondIndex}`;
-            const dx = second.x - first.x;
-            const dy = second.y - first.y;
-            const overlapX = (first.width + second.width) * .39 - Math.abs(dx);
-            const overlapY = (first.height + second.height) * .39 - Math.abs(dy);
-            if (overlapX <= 0 || overlapY <= 0) continue;
-            touchingNow.add(pairKey);
-
-            if (overlapX < overlapY) {
-              const direction = dx >= 0 ? 1 : -1;
-              if (!first.held) first.x -= overlapX * .5 * direction;
-              if (!second.held) second.x += overlapX * .5 * direction;
-              if (first.held) second.vx = Math.abs(second.vx) * direction;
-              else if (second.held) first.vx = -Math.abs(first.vx) * direction;
-              else [first.vx, second.vx] = [second.vx, first.vx];
-            } else {
-              const direction = dy >= 0 ? 1 : -1;
-              if (!first.held) first.y -= overlapY * .5 * direction;
-              if (!second.held) second.y += overlapY * .5 * direction;
-              if (first.held) second.vy = Math.abs(second.vy) * direction;
-              else if (second.held) first.vy = -Math.abs(first.vy) * direction;
-              else [first.vy, second.vy] = [second.vy, first.vy];
-            }
-
-            if (!activePairs.has(pairKey)) {
-              showArchiveCollision(stage, first.piece, second.piece, firstIndex + secondIndex);
-            }
-          }
-        }
-        activePairs.clear();
-        touchingNow.forEach((key) => activePairs.add(key));
-
-        states.forEach((state) => {
-          state.anchor.style.transform = `translate3d(${state.x.toFixed(2)}px, ${state.y.toFixed(2)}px, 0) translate(-50%, -50%) rotate(${state.rotation.toFixed(2)}deg)`;
-        });
-        archiveCollisionFrame = requestAnimationFrame(frame);
-      }
-
-      stage.addEventListener("pointerdown", unlockArchiveCollisionAudio, { once: true });
-      archiveCollisionFrame = requestAnimationFrame(frame);
-    }
 
     function renderFeedNotes(container, item) {
       container.replaceChildren();
@@ -2545,8 +2416,6 @@
 
     function renderArchive() {
       stopArchivePreview();
-      if (archiveCollisionFrame) cancelAnimationFrame(archiveCollisionFrame);
-      archiveCollisionFrame = 0;
       const items = readArchive();
       if (archiveScrollHandler) window.removeEventListener("scroll", archiveScrollHandler);
       archiveScrollHandler = null;
@@ -2567,7 +2436,14 @@
       const introTitle = document.createElement("h1");
       introTitle.innerHTML = t("archiveExploreTitle");
       intro.appendChild(introTitle);
-      stage.appendChild(intro);
+      const toolbar = document.createElement("div");
+      toolbar.className = "archive-float-toolbar";
+      toolbar.appendChild(intro);
+
+      const gallery = document.createElement("div");
+      gallery.className = "archive-float-gallery";
+      gallery.setAttribute("role", "region");
+      gallery.setAttribute("aria-label", document.documentElement.lang === "ko" ? "저장한 곡" : "Saved melodies");
 
       const dock = document.createElement("div");
       dock.className = "archive-float-dock";
@@ -2590,13 +2466,6 @@
       dockDelete.textContent = t("archiveDelete");
       dock.append(dockIndex, dockTitle, dockStatus, dockPlayer, dockDelete);
 
-      const compactArchive = window.matchMedia("(max-width: 650px)").matches;
-      const slots = compactArchive
-        ? [[28, 34], [72, 44], [30, 57], [70, 67], [28, 78], [68, 84]]
-        : [[66, 20], [38, 34], [77, 48], [14, 55], [53, 63], [27, 76], [80, 74], [8, 35], [57, 43], [37, 57], [86, 31], [44, 82]];
-      const archiveGroups = Math.max(1, Math.ceil(items.length / slots.length));
-      const archiveViewportHeight = Math.max(compactArchive ? 620 : 680, window.innerHeight - (compactArchive ? 64 : 68));
-      stage.style.minHeight = `${archiveGroups * archiveViewportHeight}px`;
       let selectedItem = null;
 
       function selectItem(item, index, piece) {
@@ -2613,39 +2482,8 @@
       }
 
       items.forEach((item, index) => {
-        const slot = slots[index % slots.length];
-        const round = Math.floor(index / slots.length);
         const anchor = document.createElement("div");
         anchor.className = "archive-float-anchor";
-        anchor.style.left = `${slot[0]}%`;
-        anchor.style.top = `${((round * 100 + slot[1]) / archiveGroups).toFixed(3)}%`;
-        const motionScale = compactArchive ? .68 : 1;
-        const horizontalRange = (34 + (index % 5) * 9) * motionScale;
-        const verticalRange = (26 + (index % 4) * 8) * motionScale;
-        const direction = index % 2 ? -1 : 1;
-        const xPath = slot[0] <= 10
-          ? [.42, .92, .58, 1]
-          : slot[0] >= 80
-            ? [-.42, -.92, -.58, -1]
-            : [.82 * direction, -.58 * direction, .44 * direction, -.9 * direction];
-        const yPath = slot[1] <= 18
-          ? [.35, .82, 1, .55]
-          : slot[1] >= 72
-            ? [-.35, -.82, -1, -.55]
-            : [-.72 * direction, .92 * direction, .48 * direction, -.86 * direction];
-        anchor.style.setProperty("--float-duration", `${14 + (index % 5) * 2.15}s`);
-        anchor.style.setProperty("--float-delay", `${-(index % 8) * 1.9}s`);
-        xPath.forEach((amount, pathIndex) => {
-          anchor.style.setProperty(`--float-x${pathIndex + 1}`, `${(horizontalRange * amount).toFixed(1)}px`);
-        });
-        yPath.forEach((amount, pathIndex) => {
-          anchor.style.setProperty(`--float-y${pathIndex + 1}`, `${(verticalRange * amount).toFixed(1)}px`);
-        });
-        const rotation = (1.8 + (index % 4) * .7) * direction;
-        anchor.style.setProperty("--float-r1", `${(-rotation * .55).toFixed(2)}deg`);
-        anchor.style.setProperty("--float-r2", `${(rotation * .9).toFixed(2)}deg`);
-        anchor.style.setProperty("--float-r3", `${(-rotation).toFixed(2)}deg`);
-        anchor.style.setProperty("--float-r4", `${(rotation * .6).toFixed(2)}deg`);
 
         const piece = document.createElement("button");
         piece.className = "archive-float-piece";
@@ -2694,7 +2532,7 @@
         });
 
         anchor.appendChild(piece);
-        stage.appendChild(anchor);
+        gallery.appendChild(anchor);
       });
 
       const discoveryPiece = stage.querySelector(".archive-float-piece");
@@ -2723,10 +2561,10 @@
         renderArchive();
       });
 
-      stage.appendChild(dock);
+      toolbar.appendChild(dock);
+      stage.append(toolbar, gallery);
       library.appendChild(stage);
       archiveList.appendChild(library);
-      requestAnimationFrame(() => startArchivePhysics(stage));
     }
 
     loadArchiveSeed().finally(renderArchive);
