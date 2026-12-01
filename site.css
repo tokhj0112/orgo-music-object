@@ -5841,6 +5841,46 @@ html[data-orgo-view="lab"] .home-main > .lab-landing {
 }
 
 .archive-float-gallery .archive-float-ink { min-height: 0; overflow: hidden; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .archive-float-gallery .archive-float-anchor {
+    --ink-drift-x: clamp(6px, 1.4vw, 20px);
+    --ink-drift-y: clamp(4px, 1.2dvh, 10px);
+    --ink-drift-duration: 9s;
+    --ink-drift-delay: -2s;
+  }
+
+  .archive-float-gallery .archive-float-anchor:nth-child(2n) {
+    --ink-drift-duration: 11s;
+    --ink-drift-delay: -5s;
+  }
+
+  .archive-float-gallery .archive-float-anchor:nth-child(3n) {
+    --ink-drift-duration: 8s;
+    --ink-drift-delay: -6s;
+  }
+
+  .archive-float-gallery .archive-float-anchor:nth-child(4n) {
+    --ink-drift-duration: 12s;
+    --ink-drift-delay: -9s;
+  }
+
+  .archive-float-gallery .archive-float-ink {
+    animation: archive-gallery-drift var(--ink-drift-duration) ease-in-out var(--ink-drift-delay) infinite;
+  }
+
+  .archive-float-gallery .archive-float-piece:is(:hover, :focus-visible) .archive-float-ink {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes archive-gallery-drift {
+  0%, 100% { translate: calc(var(--ink-drift-x) * -.55) 0; rotate: -1.5deg; }
+  25% { translate: 0 calc(var(--ink-drift-y) * -1); rotate: .6deg; }
+  50% { translate: var(--ink-drift-x) 0; rotate: 1.5deg; }
+  75% { translate: 0 var(--ink-drift-y); rotate: -.6deg; }
+}
+
 .archive-float-gallery .archive-handwriting--cutout { height: min(12dvh, 92px); max-height: 100%; }
 .archive-float-gallery .archive-float-caption {
   position: static;
