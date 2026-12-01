@@ -5813,81 +5813,25 @@ html[data-orgo-view="lab"] .home-main > .lab-landing {
 .archive-float-toolbar .archive-float-delete { display: inline-grid; place-items: center; font-size: 11px; }
 
 .archive-float-gallery {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-auto-rows: minmax(58px, 1fr);
-  gap: 6px;
+  position: relative;
   min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  padding: 3px 4px;
+  overflow: clip;
 }
 
 .archive-float-gallery .archive-float-anchor {
-  position: relative;
-  min-width: 0;
-  min-height: 0;
   animation: none;
-  transform: none;
+  transform: translate(-50%, -50%);
 }
 
 .archive-float-gallery .archive-float-piece {
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  grid-template-rows: minmax(0, 1fr) auto;
-  gap: 3px;
-  padding: 4px 9px;
+  width: min(var(--piece-size, 190px), calc(clamp(84px, 26vw, 250px) / var(--archive-density, 1)));
+  min-height: 46px;
+  padding: clamp(4px, 1vw, 12px);
 }
 
-.archive-float-gallery .archive-float-ink { min-height: 0; overflow: hidden; }
-
-@media (prefers-reduced-motion: no-preference) {
-  .archive-float-gallery .archive-float-anchor {
-    --ink-drift-x: clamp(6px, 1.4vw, 20px);
-    --ink-drift-y: clamp(4px, 1.2dvh, 10px);
-    --ink-drift-duration: 9s;
-    --ink-drift-delay: -2s;
-  }
-
-  .archive-float-gallery .archive-float-anchor:nth-child(2n) {
-    --ink-drift-duration: 11s;
-    --ink-drift-delay: -5s;
-  }
-
-  .archive-float-gallery .archive-float-anchor:nth-child(3n) {
-    --ink-drift-duration: 8s;
-    --ink-drift-delay: -6s;
-  }
-
-  .archive-float-gallery .archive-float-anchor:nth-child(4n) {
-    --ink-drift-duration: 12s;
-    --ink-drift-delay: -9s;
-  }
-
-  .archive-float-gallery .archive-float-ink {
-    animation: archive-gallery-drift var(--ink-drift-duration) ease-in-out var(--ink-drift-delay) infinite;
-  }
-
-  .archive-float-gallery .archive-float-piece:is(:hover, :focus-visible) .archive-float-ink {
-    animation-play-state: paused;
-  }
-}
-
-@keyframes archive-gallery-drift {
-  0%, 100% { translate: calc(var(--ink-drift-x) * -.55) 0; rotate: -1.5deg; }
-  25% { translate: 0 calc(var(--ink-drift-y) * -1); rotate: .6deg; }
-  50% { translate: var(--ink-drift-x) 0; rotate: 1.5deg; }
-  75% { translate: 0 var(--ink-drift-y); rotate: -.6deg; }
-}
-
-.archive-float-gallery .archive-handwriting--cutout { height: min(12dvh, 92px); max-height: 100%; }
-.archive-float-gallery .archive-float-caption {
-  position: static;
-  max-width: 100%;
-  font-size: 10px;
-  opacity: .8;
-  transform: none;
+.archive-float-gallery .archive-float-ink { min-height: 0; }
+.archive-float-gallery .archive-handwriting--cutout {
+  max-height: calc(clamp(36px, 16dvh, 120px) / var(--archive-density, 1));
 }
 
 .archive-page .site-footer {
@@ -5904,6 +5848,5 @@ html[data-orgo-view="lab"] .home-main > .lab-landing {
   .archive-float-toolbar { grid-template-columns: minmax(0, 1fr); }
   .archive-float-toolbar .archive-float-dock { grid-column: 1; justify-self: end; width: min(100%, 420px); }
   .archive-float-toolbar .archive-float-intro h1 { font-size: clamp(24px, 6vw, 36px); }
-  .archive-float-gallery { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .archive-float-gallery .archive-handwriting--cutout { height: min(8dvh, 66px); }
+  .archive-float-gallery .archive-handwriting--cutout { max-height: calc(min(10dvh, 62px) / var(--archive-density, 1)); }
 }

@@ -2414,8 +2414,150 @@
       });
     }
 
+    function showArchiveCollision(stage, first, second, pairIndex) {
+      const stageBox = stage.getBoundingClientRect();
+      const firstBox = first.getBoundingClientRect();
+      const secondBox = second.getBoundingClientRect();
+      const spark = document.createElement("span");
+      spark.className = "archive-collision-spark";
+      spark.style.left = `${((firstBox.left + firstBox.right + secondBox.left + secondBox.right) / 4) - stageBox.left}px`;
+      spark.style.top = `${((firstBox.top + firstBox.bottom + secondBox.top + secondBox.bottom) / 4) - stageBox.top}px`;
+      for (let sparkIndex = 0; sparkIndex < 9; sparkIndex++) {
+        const ray = document.createElement("i");
+        ray.style.setProperty("--spark-angle", `${sparkIndex * 40 + (pairIndex % 3) * 7}deg`);
+        ray.style.setProperty("--spark-distance", `${16 + (sparkIndex % 4) * 7}px`);
+        ray.style.setProperty("--spark-delay", `${(sparkIndex % 3) * 22}ms`);
+        spark.appendChild(ray);
+      }
+      stage.appendChild(spark);
+      window.setTimeout(() => spark.remove(), 760);
+      playArchiveCollisionChime(pairIndex);
+    }
+
+    function startArchivePhysics(stage) {
+      if (archiveCollisionFrame) cancelAnimationFrame(archiveCollisionFrame);
+      archiveCollisionFrame = 0;
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+      const anchors = [...stage.querySelectorAll(".archive-float-anchor")];
+      if (anchors.length < 1) return;
+      const bounds = stage.getBoundingClientRect();
+      const centerX = bounds.width / 2;
+      const centerY = bounds.height / 2;
+      const states = anchors.map((anchor, index) => {
+        const piece = anchor.querySelector(".archive-float-piece");
+        const x = (Number.parseFloat(anchor.style.left) / 100) * bounds.width;
+        const y = (Number.parseFloat(anchor.style.top) / 100) * bounds.height;
+        const towardCenter = Math.atan2(centerY - y, centerX - x);
+        const spread = ((index % 3) - 1) * .28;
+        const speed = (28 + (index % 5) * 5.5) * (window.innerWidth <= 650 ? .72 : 1);
+        anchor.classList.add("is-physics");
+        anchor.style.left = "0px";
+        anchor.style.top = "0px";
+        const state = {
+          anchor,
+          piece,
+          x,
+          y,
+          width: piece.offsetWidth,
+          height: piece.offsetHeight,
+          vx: Math.cos(towardCenter + spread) * speed,
+          vy: Math.sin(towardCenter + spread) * speed,
+          rotation: (index % 2 ? -1 : 1) * (index % 4),
+          rotationSpeed: (index % 2 ? -1 : 1) * (.55 + (index % 3) * .18),
+          held: false,
+        };
+        piece.addEventListener("pointerenter", () => { state.held = true; });
+        piece.addEventListener("pointerleave", () => { state.held = false; });
+        return state;
+      });
+
+      const activePairs = new Set();
+      let previousTime = performance.now();
+      let lastWidth = 0;
+      let lastHeight = 0;
+
+      function frame(now) {
+        const delta = Math.min(.032, Math.max(.001, (now - previousTime) / 1000));
+        previousTime = now;
+        const stageWidth = stage.clientWidth;
+        const stageHeight = stage.clientHeight;
+        if (stageWidth !== lastWidth || stageHeight !== lastHeight) {
+          lastWidth = stageWidth;
+          lastHeight = stageHeight;
+          states.forEach((state) => {
+            state.width = state.piece.offsetWidth;
+            state.height = state.piece.offsetHeight;
+          });
+        }
+
+        states.forEach((state) => {
+          if (!state.held && document.activeElement !== state.piece) {
+            state.x += state.vx * delta;
+            state.y += state.vy * delta;
+            state.rotation += state.rotationSpeed * delta;
+          }
+          const halfWidth = Math.min(stageWidth / 2, state.width / 2 + 5);
+          const halfHeight = Math.min(stageHeight / 2, state.height / 2 + 8);
+          if (state.x < halfWidth) { state.x = halfWidth; state.vx = Math.abs(state.vx); }
+          if (state.x > stageWidth - halfWidth) { state.x = stageWidth - halfWidth; state.vx = -Math.abs(state.vx); }
+          if (state.y < halfHeight) { state.y = halfHeight; state.vy = Math.abs(state.vy); }
+          if (state.y > stageHeight - halfHeight) { state.y = stageHeight - halfHeight; state.vy = -Math.abs(state.vy); }
+        });
+
+        const touchingNow = new Set();
+        for (let firstIndex = 0; firstIndex < states.length; firstIndex++) {
+          for (let secondIndex = firstIndex + 1; secondIndex < states.length; secondIndex++) {
+            const first = states[firstIndex];
+            const second = states[secondIndex];
+            const pairKey = `${firstIndex}:${secondIndex}`;
+            const dx = second.x - first.x;
+            const dy = second.y - first.y;
+            const overlapX = (first.width + second.width) * .39 - Math.abs(dx);
+            const overlapY = (first.height + second.height) * .39 - Math.abs(dy);
+            if (overlapX <= 0 || overlapY <= 0) continue;
+            touchingNow.add(pairKey);
+
+            if (overlapX < overlapY) {
+              const direction = dx >= 0 ? 1 : -1;
+              if (!first.held) first.x -= overlapX * .5 * direction;
+              if (!second.held) second.x += overlapX * .5 * direction;
+              if (first.held) second.vx = Math.abs(second.vx) * direction;
+              else if (second.held) first.vx = -Math.abs(first.vx) * direction;
+              else [first.vx, second.vx] = [second.vx, first.vx];
+            } else {
+              const direction = dy >= 0 ? 1 : -1;
+              if (!first.held) first.y -= overlapY * .5 * direction;
+              if (!second.held) second.y += overlapY * .5 * direction;
+              if (first.held) second.vy = Math.abs(second.vy) * direction;
+              else if (second.held) first.vy = -Math.abs(first.vy) * direction;
+              else [first.vy, second.vy] = [second.vy, first.vy];
+            }
+
+            if (!activePairs.has(pairKey)) {
+              showArchiveCollision(stage, first.piece, second.piece, firstIndex + secondIndex);
+            }
+          }
+        }
+        activePairs.clear();
+        touchingNow.forEach((key) => activePairs.add(key));
+
+        states.forEach((state) => {
+          state.anchor.style.transform = `translate3d(${state.x.toFixed(2)}px, ${state.y.toFixed(2)}px, 0) translate(-50%, -50%) rotate(${state.rotation.toFixed(2)}deg)`;
+        });
+        archiveCollisionFrame = requestAnimationFrame(frame);
+      }
+
+      stage.addEventListener("pointerdown", unlockArchiveCollisionAudio, { once: true });
+      frame(performance.now());
+    }
+
+    let archiveCollisionFrame = 0;
+
     function renderArchive() {
       stopArchivePreview();
+      if (archiveCollisionFrame) cancelAnimationFrame(archiveCollisionFrame);
+      archiveCollisionFrame = 0;
       const items = readArchive();
       if (archiveScrollHandler) window.removeEventListener("scroll", archiveScrollHandler);
       archiveScrollHandler = null;
@@ -2442,6 +2584,7 @@
 
       const gallery = document.createElement("div");
       gallery.className = "archive-float-gallery";
+      gallery.style.setProperty("--archive-density", Math.max(1, Math.sqrt(items.length / 12)));
       gallery.setAttribute("role", "region");
       gallery.setAttribute("aria-label", document.documentElement.lang === "ko" ? "저장한 곡" : "Saved melodies");
 
@@ -2481,9 +2624,18 @@
         dockDelete.hidden = Boolean(item.shared);
       }
 
+      // Start from scattered positions inside a single viewport-sized field.
+      const compact = window.matchMedia("(max-width: 650px)").matches;
+      const slots = compact
+        ? [[25, 12], [68, 20], [50, 34], [23, 48], [75, 47], [35, 63], [70, 73], [22, 85], [55, 88], [73, 32], [23, 26], [55, 55]]
+        : [[66, 13], [38, 23], [77, 48], [14, 55], [53, 63], [27, 76], [80, 74], [13, 29], [57, 40], [37, 53], [85, 23], [44, 86]];
+
       items.forEach((item, index) => {
+        const [x, y] = slots[index] || [13 + ((index * 37) % 73), 13 + ((index * 61) % 73)];
         const anchor = document.createElement("div");
         anchor.className = "archive-float-anchor";
+        anchor.style.left = `${x}%`;
+        anchor.style.top = `${y}%`;
 
         const piece = document.createElement("button");
         piece.className = "archive-float-piece";
@@ -2535,7 +2687,7 @@
         gallery.appendChild(anchor);
       });
 
-      const discoveryPiece = stage.querySelector(".archive-float-piece");
+      const discoveryPiece = gallery.querySelector(".archive-float-piece");
       if (discoveryPiece) {
         discoveryPiece.classList.add("is-discovering");
         const finishDiscovery = () => discoveryPiece.classList.remove("is-discovering");
@@ -2565,6 +2717,9 @@
       stage.append(toolbar, gallery);
       library.appendChild(stage);
       archiveList.appendChild(library);
+      requestAnimationFrame(() => {
+        if (gallery.isConnected) startArchivePhysics(gallery);
+      });
     }
 
     loadArchiveSeed().finally(renderArchive);
